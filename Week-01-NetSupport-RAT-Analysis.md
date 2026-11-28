@@ -1,3 +1,38 @@
+# Hafta 01 Vaka Analizi: Tanımlanamayan ClickFix Kampanyasının NetSupport RAT Dağıtması
+
+- **Yakalama Dosyası:** `2026-11-16-Unidentified-ClickFix-pushes-NetSupport-RAT.pcap`
+- **Analiz Tarihi:** 28.11.2026
+- **Analist Odağı:** Ağ Triyajı (Network Triage) ve Olay Müdahale (Incident Response)
+
+## 1. Yönetici Özeti
+`10.11.16.128` IP adresli sistemde, ClickFix tarzı bir oltalama/yönlendirme zinciriyle (`crownherliving[.]com`, `wuntred[.]com`, `adsmanagertgo[.]click`, `adsmanagerast[.]pro`) uyumlu ağ trafiği ve ardından `93[.]152[.]209[.]36` adresine yönelik NetSupport RAT komuta-kontrol (C2) iletişimi tespit edilmiştir. Kaydın `121.64`. saniyesinde bir `CMD=POLL` isteği, `122`. saniyesinde ise şifreli `CMD=ENCD` veri trafiği ve her 60 saniyede bir tekrarlanan sinyal (beacon) aktivitesi gözlemlenmiştir.
+
+## 2. Metodoloji ve Gözlemler
+- **Hedef Sistem Triyajı:** Wireshark üzerinde `Statistics -> Conversations -> IPv4` menüsü incelenerek, en yoğun giden ağ trafiğini oluşturan iç ağ makinesinin `10.11.16.128` olduğu belirlenmiştir.
+- **DNS ve Medya Dosyası Kontrolü:** İlk alan adı çözümlemelerini ve yönlendirme domainlerini izlemek için DNS sorguları (`dns`) filtrelenmiştir. `94[.]26[.]0[.]162` adresinden indirilen `/0909.mp4` dosyası `Follow -> HTTP Stream` ile incelenmiş ve dosya başlığının (`ftypisom`) geçerli bir MP4 yapısına sahip olduğu doğrulanmıştır.
+- **C2 Trafik Analizi:** HTTP trafiği `http.request.uri contains "fakeurl.htm"` filtresiyle daraltılmış; HTTP başlıkları ve veri yükleri incelenerek `User-Agent: NetSupport Manager/1.3` ve `Server: NetSupport Gateway/1.92` değerleri tespit edilmiştir.
+
+## 3. Uzlaşma Göstergeleri (IOC)
+| Tür | Gösterge | Bağlam |
+| :--- | :--- | :--- |
+| Kurban IP | `10.11.16.128` | C2 sinyalleri üreten iç ağ makinesi (Ağ Geçidi / DNS: `10.11.16.2`) |
+| Alan Adı | `crownherliving[.]com`, `wuntred[.]com`, `adsmanagertgo[.]click`, `adsmanagerast[.]pro` | Trafik kaydında gözlemlenen başlangıç / yönlendirme / reklam alan adları |
+| IP / URI | `93[.]152[.]209[.]36` (`/fakeurl.htm`) | NetSupport C2 sunucusu (`CMD=POLL`, `CMD=ENCD`) |
+| IP / URI | `94[.]26[.]0[.]162` (`/0909.mp4`) | MP4 dosyasını sunan harici sunucu |
+| User-Agent | `NetSupport Manager/1.3` | C2 HTTP istek başlığı |
+
+## 4. Neden Şüpheli?
+- Normal etkileşimli tarayıcı trafiği yerine, `/fakeurl.htm` adresine `CMD=ENCD` parametreleriyle yaklaşık 60 saniyede bir periyodik HTTP POST sinyalleri (beacon) gönderilmesi.
+- Harici bir ham IP adresine yapılan HTTP trafiğinde `NetSupport Manager/1.3` ve `NetSupport Gateway/1.92` başlıklarının kullanılması.
+
+## 5. Önerilen Olay Müdahale (IR) Aksiyonları
+- `10.11.16.128` makinesini ağdan izole edin ve uç nokta (endpoint) kanıtlarını toplayın (çalışan süreçler, ebeveyn-alt süreç ağacı, zamanlanmış görevler/başlangıç kayıtları, varsa tarayıcı ve pano geçmişi).
+- `93[.]152[.]209[.]36` IP adresini ve ilişkili yönlendirme alan adlarını güvenlik duvarı (firewall), DNS ve proxy kontrollerinde engelleyin; aynı göstergelerle iletişim kuran başka sistemler olup olmadığını loglar üzerinden tarayın.
+
+---
+
+# English Version
+
 # Week 01 Case Analysis: Unidentified ClickFix Pushes NetSupport RAT
 
 - **Capture File:** `2026-11-16-Unidentified-ClickFix-pushes-NetSupport-RAT.pcap`
